@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ownbrain</title>
+<meta name="claude:search" content="Ownbrain is a private notebook locked behind a four-digit passcode keypad. Folders hold notes, and each folder has an AI chat that answers only from that folder's notes, names the note it used, or says it is not in the notes. It also keeps a gap log of unanswered questions, test questions with a score history, and a task list. It looks like a calm lab notebook with a dark sidebar.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, private, a tool you trust with your own notes
+IDEA: a locked lab notebook with tabbed sections
+PICTURE: the working notebook itself; the lock is a keypad on a deep ink slab
+COLOUR and TYPE: ink slab #14161a, paper white, coral #ff5a36 accent; Archivo titles, Inter body
+LAYOUT: dark folder rail left, notebook pane right; rail becomes a top bar under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#f6f6f3,#111316);--panel:light-dark(#fff,#1a1d21);--ink:light-dark(#15171a,#ecebe6);--mute:light-dark(#5d6168,#9aa0a8);--line:light-dark(#e2e2dc,#2a2e34);--slab:#14161a;--acc:#ff5a36;--ok:light-dark(#1d7a4a,#5fd39a);--soft:light-dark(#fff1ec,#2b1d19)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+h3{font-size:18px}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 14px}
+button:disabled{opacity:.55;cursor:default}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.ghost{background:none;border-color:transparent}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,textarea,select{width:100%;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--acc)}
+textarea{min-height:220px;resize:vertical;line-height:1.5}
+.hide{display:none!important}
+#lock{position:fixed;inset:0;background:var(--slab);color:#ecebe6;display:grid;place-items:center;padding:24px;z-index:10}
+.lk{width:min(320px,100%);text-align:center}
+.lk h1{font-size:48px;font-weight:800}
+.lk p{color:#9aa0a8;margin:8px 0 28px}
+.dots{display:flex;gap:18px;justify-content:center;margin-bottom:30px}
+.dots i{width:16px;height:16px;border-radius:50%;border:2px solid #5b616a;transition:background .15s}
+.dots i.on{background:var(--acc);border-color:var(--acc)}
+.dots.bad{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@media(prefers-reduced-motion:reduce){.dots.bad{animation:none}}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;justify-items:center}
+.pad button{width:72px;height:72px;font-size:26px;font-weight:600;background:#1f2328;border:1px solid #2c3138;color:#ecebe6;border-radius:50%;padding:0}
+.pad button.ghost{background:none;border:0;font-size:15px;color:#9aa0a8}
+.lkmsg{min-height:24px;color:var(--acc);margin-top:18px;font-size:14px}
+.app{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}
+aside{background:var(--slab);color:#ecebe6;padding:20px 12px;display:flex;flex-direction:column;gap:4px}
+aside .brand{font-family:Archivo;font-weight:800;font-size:24px;padding:4px 12px 12px}
+aside .lbl{font-size:13px;color:#8b919a;padding:14px 12px 4px}
+aside button{background:none;border:0;color:#d8d7d2;text-align:left;width:100%;display:flex;justify-content:space-between;gap:8px;align-items:center}
+aside button.cur{background:#262a30;color:#fff}
+aside button small{color:#8b919a}
+aside .foot{margin-top:auto;display:flex;gap:6px;padding-top:12px}
+aside .foot button{justify-content:center;border:1px solid #2c3138}
+.mfold{display:none}
+main{padding:clamp(18px,3vw,40px);max-width:1100px;width:100%}
+.head{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:18px}
+.head h2{font-size:clamp(30px,4vw,42px);font-weight:800}
+.sub{color:var(--mute);font-size:14px;margin-top:4px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:20px;overflow-x:auto}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--mute);font-weight:600;flex:none}
+.tabs button.cur{color:var(--ink);border-color:var(--acc)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.mb{margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.note{text-align:left;display:block;min-height:120px;padding:14px;width:100%}
+.note h3{font-size:17px;margin-bottom:6px}
+.note p{margin:0;color:var(--mute);font-size:14px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row.end{justify-content:flex-end}.row.sp{justify-content:space-between}
+.chat{display:flex;flex-direction:column;gap:12px;margin-bottom:14px;max-height:62vh;overflow-y:auto;padding:2px}
+.msg{max-width:min(680px,92%);padding:12px 14px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.u{align-self:flex-end;background:var(--slab);color:#ecebe6}
+.msg.a{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
+.msg.gap{background:var(--soft);border-color:transparent}
+.src{display:block;margin-top:8px;font-size:13px;color:var(--mute)}
+.empty{color:var(--mute);padding:28px;text-align:center;border:1px dashed var(--line);border-radius:14px}
+table{width:100%;border-collapse:collapse}td,th{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{font-size:13px;color:var(--mute);font-weight:600}
+.big{font-family:Archivo;font-weight:800;font-size:clamp(40px,7vw,60px);line-height:1}
+.big small{font-size:.4em;color:var(--mute)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:18px}
+.wk{display:flex;gap:4px;margin-top:12px}.wk i{flex:1;height:8px;border-radius:4px;background:var(--line)}.wk i.on{background:var(--acc)}
+.pill{font-size:13px;padding:2px 9px;border-radius:99px;background:var(--soft);color:var(--acc);white-space:nowrap}
+.pill.ok{background:none;color:var(--ok);border:1px solid currentColor}
+.task{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.task:last-child{border:0}.task span{flex:1}
+.task.done span{text-decoration:line-through;color:var(--mute)}
+.note-ed #ntitle{font-family:Archivo;font-weight:600;font-size:20px;margin-bottom:10px}
+.bar{flex:1;background:var(--line);border-radius:6px;height:14px}.bar i{display:block;height:100%;background:var(--acc);border-radius:6px}
+.hist{flex-wrap:nowrap;margin:6px 0}.hist .sub{width:120px;flex:none;margin:0}.hist b{width:56px;text-align:right;flex:none}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--slab);color:#fff;padding:8px 14px;border-radius:10px;font-size:14px;z-index:20;display:flex;align-items:center;gap:8px;max-width:92vw}
+.toast button{min-height:34px;background:none;color:#fff;border-color:#555}
+.nw{white-space:nowrap}
+@media(max-width:760px){.app{grid-template-columns:1fr}aside{flex-direction:row;flex-wrap:nowrap;align-items:center;padding:10px 12px;gap:8px}aside .brand{padding:0 4px;font-size:20px}aside .lbl,aside .list,aside .foot .wide{display:none}aside .foot{margin:0;padding:0}.mfold{display:block;flex:1}.mfold select{background:#1f2328;color:#ecebe6;border-color:#2c3138}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-size:13px}.stack td:empty{display:none}.hist .sub{width:90px}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<div id="lock"><div class="lk">
+<h1>Ownbrain</h1><p>Enter your 4-digit passcode</p>
+<div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+<div class="pad" id="pad"></div>
+<div class="lkmsg" id="lkmsg" role="status"></div>
+</div></div>
+<div class="app hide" id="app">
+<aside>
+<div class="brand">Ownbrain</div>
+<div class="mfold"><select id="msel" aria-label="Go to"></select></div>
+<div class="lbl">Today</div>
+<div class="list" id="navTop"></div>
+<div class="lbl">Folders</div>
+<div class="list" id="navF"></div>
+<div class="list"><button data-act="fadd">+ New folder</button></div>
+<div class="foot"><button class="wide" data-act="nav" data-v="settings">Settings</button><button data-act="lock">Lock</button></div>
+</aside>
+<main id="main"></main>
+</div>
+<div class="toast hide" id="toast" role="status"></div>
+<script>
+{
+const DEF='7319',LS='ownbrain.v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>ymd(new Date());
+const fmt=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+async function hash(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ownbrain:'+s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=5381;for(const c of 'ownbrain:'+s)h=((h*33)^c.charCodeAt(0))>>>0;return 'f'+h}}
+
+function seed(){const pb=uid(),ob=uid(),t=Date.now();return{v:1,saved:0,pin:null,lockMin:5,cur:{view:'today',fid:ob,tab:'notes'},
+folders:[{id:pb,name:'Playbook',kind:'playbook'},{id:ob,name:'Ownbrain build',kind:'normal'}],
+notes:[
+{id:uid(),fid:pb,t,title:'How every folder answers',body:'Answer only from the notes in this folder and the Playbook.\nName the note you used.\nIf the answer is not there, say: Not in my notes.\nKeep answers short and plain.'},
+{id:uid(),fid:ob,t,title:'Framework rules',body:'1. Build for yourself first. If it does not help me daily, do not sell it.\n2. One job per version. Version one: folders, notes, one AI chat.\n3. Add a feature only if it solves a problem I hit this week.\n4. Measure before you grow. Keep ten test questions with known answers. Every change has to keep or raise the score.\n5. Source everything. Every answer names the note it used, or says Not in my notes.\n6. Check licenses and safety before shipping any data.\n7. Sell only after five people who are not me use it and ask for more.'},
+{id:uid(),fid:ob,t,title:'Build phases',body:'Phase 1: Working version. Folders, notes, and a chat that answers only from the folder.\nPhase 2: Prove it is improving. Ten test questions with a score, and a log of every Not in my notes answer.\nPhase 3: Use it every day for 2 to 3 weeks. No new features, only fixes. Goal: used on at least 4 days a week.\nPhase 4: Only if Phase 3 proves it is useful, pick one: reminders, phone access, or an offline version on my laptop with Ollama.'},
+{id:uid(),fid:ob,t,title:'Strengths and weak spots',body:'Strong: private, simple, gets more useful as the notes grow, and a clear story: your AI, your notes.\nWeak: small models reason poorly, so it is a finder and organizer, not a thinker. Weather and live maps need a connection. Health, navigation and safety answers need sources. Bundled books must be public domain or openly licensed.'}],
+chats:{},gaps:[],runs:[],days:[],
+tests:[{id:uid(),fid:ob,q:'How many test questions should I keep?',a:'Ten, with known answers.'},{id:uid(),fid:ob,q:'When should I start selling?',a:'Only after five people who are not me use it and ask for more.'},{id:uid(),fid:ob,q:'What happens in Phase 3?',a:'Use it every day for 2 to 3 weeks, with no new features, only fixes.'},{id:uid(),fid:ob,q:'What is my favorite color?',a:'Not in my notes.'}],
+tasks:[{id:uid(),text:'Make a folder of my own real notes',due:'',done:false},{id:uid(),text:'Run the test questions and write down the score',due:'',done:false}]}}
+
+let S=null,dref=null,sample=null,unlocked=false,edit=null,draft='',pend=null,busy=false,runMsg='';
+try{const r=localStorage.getItem(LS);if(r){const o=JSON.parse(r);if(o&&Array.isArray(o.folders))S=o}}catch(e){}
+if(!S)S=seed();
+const fname=id=>S.folders.find(f=>f.id===id)?.name||'Deleted folder';
+
+let saveT,writing=false,again=false;
+function save(){S.saved=Date.now();clearTimeout(saveT);saveT=setTimeout(flush,600)}
+async function flush(){const j=JSON.stringify(S);try{localStorage.setItem(LS,j)}catch(e){}
+if(!dref)return;if(writing){again=true;return}writing=true;
+if(j.length>230000)toast('Your notebook is nearly full. Trim long notes or old chats.');
+try{await dref.set({json:j,saved:S.saved})}catch(e){toast('Could not save to your account. Saved in this browser.')}
+writing=false;if(again){again=false;flush()}}
+
+let tT,undoFn=null;
+function toast(m,undo){const t=$('#toast');undoFn=undo||null;t.innerHTML='<span>'+esc(m)+'</span>'+(undo?'<button data-act="undo">Undo</button>':'');t.classList.remove('hide');clearTimeout(tT);tT=setTimeout(()=>t.classList.add('hide'),undo?7000:2600)}
+
+function notesFor(fid){const ids=[fid,...S.folders.filter(f=>f.kind==='playbook'&&f.id!==fid).map(f=>f.id)];let out='';
+for(const id of ids)for(const n of S.notes.filter(n=>n.fid===id))out+=`--- NOTE: ${n.title} (folder: ${fname(id)}) ---\n${n.body}\n\n`;return out.slice(0,40000)}
+async function askNotes(fid,q,hist=[]){const notes=notesFor(fid);if(!notes.trim())return{answer:'Not in my notes.',sources:[],found:false};
+const h=hist.slice(-6).map(m=>(m.role==='u'?'Me: ':'Ownbrain: ')+m.text).join('\n');
+const p=`You are Ownbrain, a private notebook assistant. Answer ONLY from the notes below. Never use outside knowledge, even if you know the answer.
+If the notes do not contain the answer, set found to false and answer exactly "Not in my notes."
+Keep answers short and plain. Put the exact titles of the notes you used in sources.
+
+NOTES:
+${notes}
+${h?'RECENT CHAT:\n'+h+'\n\n':''}QUESTION: ${q}
+
+Reply with JSON only: {"answer": string, "sources": string[], "found": boolean}`;
+const r=await sample.json(p,{cache:false});
+return{answer:String(r?.answer??'Not in my notes.'),sources:Array.isArray(r?.sources)?r.sources.map(String).slice(0,6):[],found:r?.found!==false}}
+
+async function ask(){const i=$('#cq');const q=i?i.value.trim():'';if(!q||busy)return;if(!sample){toast('The AI is not connected yet.');return}
+const fid=S.cur.fid,list=S.chats[fid]=S.chats[fid]||[],hist=list.slice();list.push({role:'u',text:q,t:Date.now()});busy=true;render();
+try{const r=await askNotes(fid,q,hist);const gap=!r.found||/not in my notes/i.test(r.answer);list.push({role:'a',text:r.answer,src:gap?[]:r.sources,gap,t:Date.now()});if(gap)S.gaps.push({id:uid(),fid,q,t:Date.now()})}
+catch(err){if(err?.code==='not_granted')sample=null;list.push({role:'a',text:err?.code==='rate_limited'?'Too many questions at once. Wait a minute and try again.':'Could not reach the AI just now. Try again.',t:Date.now()})}
+if(list.length>80)list.splice(0,list.length-80);busy=false;save();render();$('#cq')?.focus()}
+
+async function runTests(){const fid=S.cur.fid,ts=S.tests.filter(t=>t.fid===fid);if(!ts.length||busy||!sample)return;busy=true;const got=[];
+try{for(let i=0;i<ts.length;i++){runMsg=`Asking ${i+1} of ${ts.length}…`;render();got.push((await askNotes(fid,ts[i].q)).answer)}
+runMsg='Grading…';render();
+const p=`Grade each given answer against the expected answer. It is correct if it means the same thing, even in different words. If the expected answer is "Not in my notes.", it is correct only if the given answer also says the notes do not have it.
+
+${ts.map((t,i)=>`#${i+1}\nQuestion: ${t.q}\nExpected: ${t.a}\nGiven: ${got[i]}`).join('\n\n')}
+
+Reply with JSON only: {"results":[{"n": number, "correct": boolean}]}`;
+const g=await sample.json(p,{cache:false});const res=Array.isArray(g?.results)?g.results:[];let score=0;
+ts.forEach((t,i)=>{const ok=!!res.find(x=>Number(x?.n)===i+1)?.correct;if(ok)score++;t.last={ok,got:got[i]}});
+S.runs.push({fid,score,total:ts.length,t:Date.now()});if(S.runs.length>100)S.runs.shift();toast(`Score: ${score} of ${ts.length}`)}
+catch(err){toast('The test run stopped. Try again in a minute.')}
+busy=false;runMsg='';save();render()}
+
+function render(){if(!unlocked)return;renderNav();const c=S.cur;
+if(c.view==='folder'&&!S.folders.find(f=>f.id===c.fid))c.view='today';
+$('#main').innerHTML=({today:vToday,gaps:vGaps,tasks:vTasks,settings:vSettings,folder:vFolder}[c.view]||vToday)();
+const ch=$('#chat');if(ch)ch.scrollTop=ch.scrollHeight}
+function renderNav(){const c=S.cur,top=[['today','Today'],['tasks','Tasks',S.tasks.filter(t=>!t.done).length],['gaps','Gap log',S.gaps.length]];
+$('#navTop').innerHTML=top.map(([v,l,n])=>`<button data-act="nav" data-v="${v}" class="${c.view===v?'cur':''}">${l}${n?`<small>${n}</small>`:''}</button>`).join('');
+$('#navF').innerHTML=S.folders.map(f=>`<button data-act="nav" data-v="folder" data-f="${esc(f.id)}" class="${c.view==='folder'&&c.fid===f.id?'cur':''}">${esc(f.name)}<small>${S.notes.filter(n=>n.fid===f.id).length}</small></button>`).join('');
+const m=$('#msel');m.innerHTML=top.map(([v,l])=>`<option value="${v}|">${l}</option>`).join('')+S.folders.map(f=>`<option value="folder|${esc(f.id)}">${esc(f.name)}</option>`).join('')+'<option value="new|">+ New folder</option><option value="settings|">Settings</option>';
+m.value=c.view==='folder'?'folder|'+c.fid:c.view+'|'}
+function nav(v,fid){S.cur={view:v,fid:fid||S.cur.fid,tab:fid&&fid!==S.cur.fid?'notes':S.cur.tab||'notes'};edit=null;pend=null;save();render();window.scrollTo(0,0)}
+
+function weekDays(){const d=new Date(),o=[];for(let i=6;i>=0;i--){const x=new Date(d);x.setDate(d.getDate()-i);o.push(ymd(x))}return o}
+function taskRow(t){const late=t.due&&t.due<today()&&!t.done;return `<div class="task ${t.done?'done':''}"><input type="checkbox" data-act="tdone" data-id="${esc(t.id)}" ${t.done?'checked':''} aria-label="Done"><span>${esc(t.text)}</span>${t.due?`<span class="pill ${late?'':'ok'}">${esc(t.due)}</span>`:''}<button class="ghost" data-act="tdel" data-id="${esc(t.id)}" aria-label="Delete task">✕</button></div>`}
+function vToday(){const wk=weekDays(),used=wk.filter(d=>S.days.includes(d)).length,last=S.runs[S.runs.length-1],open=S.tasks.filter(t=>!t.done);
+return `<div class="head"><div><h2>Today</h2><div class="sub">${new Date().toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})}</div></div></div>
+<div class="stats">
+<div class="card"><div class="big">${used}<small>/7</small></div><div class="sub">Days used this week. Phase 3 goal: 4 or more.</div><div class="wk">${wk.map(d=>`<i title="${d}" class="${S.days.includes(d)?'on':''}"></i>`).join('')}</div></div>
+<div class="card"><div class="big">${last?Math.round(last.score/last.total*100)+'%':'–'}</div><div class="sub">${last?`Last test score, ${last.score} of ${last.total}, in ${esc(fname(last.fid))}`:'No test run yet. Open a folder and go to Tests.'}</div></div>
+<div class="card"><div class="big">${S.gaps.length}</div><div class="sub">Questions your notes could not answer yet.</div></div>
+</div>
+<div class="card mb"><div class="row sp mb"><h3>Open tasks</h3><button data-act="nav" data-v="tasks">All tasks</button></div>${open.length?open.slice(0,6).map(taskRow).join(''):'<div class="sub">Nothing open.</div>'}</div>
+<div class="card"><h3 class="mb">Folders</h3><div class="grid">${S.folders.map(f=>`<button class="card note" data-act="nav" data-v="folder" data-f="${esc(f.id)}"><h3>${esc(f.name)}</h3><p>${S.notes.filter(n=>n.fid===f.id).length} notes · ${S.tests.filter(t=>t.fid===f.id).length} tests</p></button>`).join('')}</div></div>`}
+function vTasks(){const list=[...S.tasks].sort((a,b)=>(a.done-b.done)||((a.due||'9')<(b.due||'9')?-1:1));
+return `<div class="head"><div><h2>Tasks</h2><div class="sub">Reminders and to-dos. A coral date is overdue.</div></div></div>
+<form class="card row mb" id="tform"><input id="ttext" placeholder="New task" style="flex:3 1 220px" required><input id="tdue" type="date" style="flex:1 1 150px" aria-label="Due date"><button class="pri">Add</button></form>
+<div class="card">${list.length?list.map(taskRow).join(''):'<div class="sub">No tasks yet.</div>'}</div>`}
+function vGaps(){return `<div class="head"><div><h2>Gap log</h2><div class="sub">Every time a folder said "Not in my notes." Each one is a note you could write.</div></div>${S.gaps.length?'<button data-act="gclear">Clear all</button>':''}</div>
+${S.gaps.length?`<div class="card"><table class="stack"><thead><tr><th>Question</th><th>Folder</th><th>When</th><th></th></tr></thead><tbody>${[...S.gaps].reverse().map(g=>`<tr><td>${esc(g.q)}</td><td>${esc(fname(g.fid))}</td><td class="nw">${fmt(g.t)}</td><td class="nw"><button data-act="gnote" data-id="${esc(g.id)}">Write note</button><button class="ghost" data-act="gdel" data-id="${esc(g.id)}" aria-label="Remove">✕</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No gaps yet. Ask your folders questions, and anything they can\'t answer shows up here.</div>'}`}
+function vSettings(){return `<div class="head"><div><h2>Settings</h2></div></div>
+<form class="card mb" id="pform" style="max-width:560px"><h3 class="mb">Change passcode</h3><div class="row"><input id="p1" type="password" inputmode="numeric" maxlength="4" placeholder="New 4 digits" required style="flex:1 1 140px"><input id="p2" type="password" inputmode="numeric" maxlength="4" placeholder="Repeat it" required style="flex:1 1 140px"><button class="pri">Save</button></div></form>
+<div class="card mb" style="max-width:560px"><h3 class="mb">Auto-lock</h3><select id="alock" aria-label="Auto-lock">${[1,5,15,60].map(m=>`<option value="${m}" ${(S.lockMin||5)===m?'selected':''}>Lock after ${m} minute${m>1?'s':''} idle</option>`).join('')}</select></div>
+<div class="card" style="max-width:720px"><h3>Backup</h3><div class="sub mb">Copy everything as text to keep a backup, or paste a backup here to restore it.</div><textarea id="bk" placeholder="Paste a backup here to restore" style="min-height:110px"></textarea><div class="row" style="margin-top:10px"><button data-act="bcopy">Copy backup</button><button data-act="brest">Restore pasted backup</button></div></div>
+<div class="sub" style="margin-top:14px">Saved to: ${dref?'your Claude account, private to you, on any device where you sign in':'this browser only'}.</div>`}
+
+function vFolder(){const f=S.folders.find(x=>x.id===S.cur.fid),tab=S.cur.tab||'notes',n=S.notes.filter(x=>x.fid===f.id),nt=S.tests.filter(t=>t.fid===f.id).length;
+let head;
+if(pend==='fren')head=`<form class="row mb" id="fform"><input id="fname" value="${esc(f.name)}" aria-label="Folder name" style="flex:1 1 240px;font-size:20px" required><button class="pri">Save name</button><button type="button" data-act="pcancel">Cancel</button></form>`;
+else head=`<div class="head"><div><h2>${esc(f.name)}</h2><div class="sub">${f.kind==='playbook'?'Every folder\'s AI reads this folder too.':'The AI here reads only this folder and the Playbook.'}</div></div><div class="row"><button data-act="fren">Rename</button>${f.kind==='playbook'?'':'<button data-act="fdel">Delete</button>'}</div></div>`;
+if(pend==='fdel')head+=`<div class="card row mb" style="background:var(--soft)"><span style="flex:1 1 220px">Delete ${esc(f.name)} and its ${n.length} notes?</span><button class="pri" data-act="fdelok">Delete folder</button><button data-act="pcancel">Cancel</button></div>`;
+const tabs=`<div class="tabs" role="tablist">${[['notes','Notes · '+n.length],['chat','Ask'],['tests','Tests · '+nt]].map(([k,l])=>`<button role="tab" aria-selected="${tab===k}" data-act="tab" data-t="${k}" class="${tab===k?'cur':''}">${l}</button>`).join('')}</div>`;
+return head+tabs+(tab==='chat'?tChat(f):tab==='tests'?tTests(f):tNotes(f,n))}
+function tNotes(f,n){if(edit){const x=edit==='new'?{title:draft,body:''}:S.notes.find(y=>y.id===edit)||{title:'',body:''};
+return `<form class="card note-ed" id="nform"><input id="ntitle" placeholder="Note title" value="${esc(x.title)}" required aria-label="Title"><textarea id="nbody" placeholder="Write the note. Short, plain facts work best." aria-label="Note">${esc(x.body)}</textarea><div class="row end" style="margin-top:10px">${edit!=='new'?'<button type="button" data-act="ndel" style="margin-right:auto">Delete note</button>':''}<button type="button" data-act="ncancel">Cancel</button><button class="pri">Save note</button></div></form>`}
+const list=[...n].sort((a,b)=>b.t-a.t);
+return `<div class="row mb"><button class="pri" data-act="nnew">New note</button><button data-act="nup">Add .txt or .md files</button><input type="file" id="nfile" multiple accept=".txt,.md,text/plain,text/markdown" hidden>${n.length>3?'<input id="nq" placeholder="Search notes" style="flex:1 1 200px" aria-label="Search notes">':''}</div>
+${list.length?`<div class="grid">${list.map(x=>`<button class="card note" data-act="nedit" data-id="${esc(x.id)}" data-s="${esc((x.title+' '+x.body).toLowerCase().slice(0,4000))}"><h3>${esc(x.title)}</h3><p>${esc(x.body.slice(0,300))}</p></button>`).join('')}</div>`:'<div class="empty">No notes here yet. Write one, or add text files.</div>'}`}
+function tChat(f){const msgs=S.chats[f.id]||[];
+return `<div class="chat" id="chat">${msgs.length?msgs.map(m=>`<div class="msg ${m.role}${m.gap?' gap':''}">${esc(m.text)}${m.src&&m.src.length?`<span class="src">From: ${m.src.map(esc).join(', ')}</span>`:''}${m.gap?'<span class="src">Saved to the gap log.</span>':''}</div>`).join(''):`<div class="empty">Ask anything about the notes in ${esc(f.name)}. If the answer isn't there, it will say so.</div>`}${busy&&!runMsg?'<div class="msg a sub">Reading your notes…</div>':''}</div>
+<form class="row" id="cform"><input id="cq" placeholder="Ask your notes" style="flex:1 1 240px" ${busy?'disabled':''} autocomplete="off" aria-label="Question"><button class="pri" ${busy?'disabled':''}>Ask</button>${msgs.length?'<button type="button" data-act="cclear">Clear chat</button>':''}</form>
+<div class="sub" style="margin-top:8px">${sample?'Claude reads only these notes to answer. Check anything important against the note it names.':'Connecting the AI… If it never connects, open this page on claude.ai while signed in.'}</div>`}
+function tTests(f){const ts=S.tests.filter(t=>t.fid===f.id),runs=S.runs.filter(r=>r.fid===f.id).slice(-8);
+return `<div class="sub mb">Questions you already know the answers to. Run them after every change: the score should stay the same or go up.</div>
+${runs.length?`<div class="card mb"><h3 class="mb">Score history</h3>${runs.map(r=>`<div class="row hist"><span class="sub">${fmt(r.t)}</span><div class="bar"><i style="width:${Math.round(r.score/r.total*100)}%"></i></div><b>${r.score}/${r.total}</b></div>`).join('')}</div>`:''}
+<div class="card mb"><table class="stack"><thead><tr><th>Question</th><th>Expected</th><th>Last result</th><th></th></tr></thead><tbody>${ts.map(t=>`<tr><td>${esc(t.q)}</td><td>${esc(t.a)}</td><td>${t.last?`<span class="pill ${t.last.ok?'ok':''}">${t.last.ok?'Right':'Wrong'}</span><div class="sub">${esc(t.last.got)}</div>`:'<span class="sub">Not run</span>'}</td><td><button class="ghost" data-act="xdel" data-id="${esc(t.id)}" aria-label="Delete test">✕</button></td></tr>`).join('')||'<tr><td colspan="4" class="sub">No test questions yet.</td></tr>'}</tbody></table></div>
+<form class="card row mb" id="xform"><input id="xq" placeholder="Question" style="flex:2 1 220px" required aria-label="Question"><input id="xa" placeholder="Expected answer, or: Not in my notes." style="flex:2 1 220px" required aria-label="Expected answer"><button>Add test</button></form>
+<button class="pri" data-act="xrun" ${busy||!ts.length||!sample?'disabled':''}>${runMsg||'Run all tests'}</button>`}
+
+function addFolder(){const f={id:uid(),name:'New folder',kind:'normal'};S.folders.push(f);S.cur={view:'folder',fid:f.id,tab:'notes'};pend='fren';edit=null;save();render();$('#fname')?.select()}
+
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b||b.tagName==='INPUT')return;const a=b.dataset.act,id=b.dataset.id,c=S.cur;
+switch(a){
+case 'nav':nav(b.dataset.v,b.dataset.f);break;
+case 'lock':lockNow();break;
+case 'fadd':addFolder();break;
+case 'tab':S.cur.tab=b.dataset.t;edit=null;save();render();break;
+case 'nnew':edit='new';draft='';render();$('#ntitle')?.focus();break;
+case 'nedit':edit=id;render();break;
+case 'ncancel':edit=null;render();break;
+case 'ndel':{const n=S.notes.find(x=>x.id===edit);S.notes=S.notes.filter(x=>x.id!==edit);edit=null;save();render();if(n)toast('Note deleted',()=>S.notes.push(n));break}
+case 'nup':$('#nfile')?.click();break;
+case 'cclear':{const old=S.chats[c.fid];S.chats[c.fid]=[];save();render();toast('Chat cleared',()=>S.chats[c.fid]=old);break}
+case 'xdel':S.tests=S.tests.filter(t=>t.id!==id);save();render();break;
+case 'xrun':runTests();break;
+case 'tdel':{const t=S.tasks.find(x=>x.id===id);S.tasks=S.tasks.filter(x=>x.id!==id);save();render();if(t)toast('Task deleted',()=>S.tasks.push(t));break}
+case 'gdel':S.gaps=S.gaps.filter(g=>g.id!==id);save();render();break;
+case 'gclear':{const old=S.gaps;S.gaps=[];save();render();toast('Gap log cleared',()=>S.gaps=old);break}
+case 'gnote':{const g=S.gaps.find(x=>x.id===id);if(!g||!S.folders.find(f=>f.id===g.fid))return toast('That folder was deleted.');S.cur={view:'folder',fid:g.fid,tab:'notes'};pend=null;edit='new';draft=g.q;render();$('#nbody')?.focus();break}
+case 'fren':pend='fren';render();$('#fname')?.select();break;
+case 'fdel':pend='fdel';render();break;
+case 'pcancel':pend=null;render();break;
+case 'fdelok':{const fid=c.fid,snap={f:S.folders.find(x=>x.id===fid),n:S.notes.filter(x=>x.fid===fid),t:S.tests.filter(x=>x.fid===fid),ch:S.chats[fid]};
+S.folders=S.folders.filter(x=>x.id!==fid);S.notes=S.notes.filter(x=>x.fid!==fid);S.tests=S.tests.filter(x=>x.fid!==fid);delete S.chats[fid];pend=null;S.cur={view:'today',fid:S.folders[0]?.id,tab:'notes'};save();render();
+toast('Folder deleted',()=>{S.folders.push(snap.f);S.notes.push(...snap.n);S.tests.push(...snap.t);if(snap.ch)S.chats[fid]=snap.ch});break}
+case 'undo':if(undoFn){undoFn();undoFn=null;$('#toast').classList.add('hide');save();render()}break;
+case 'bcopy':{const j=JSON.stringify(S);try{await navigator.clipboard.writeText(j);toast('Backup copied')}catch(err){const t=$('#bk');t.value=j;t.select();toast('Copy blocked. The backup is in the box; copy it from there.')}break}
+case 'brest':{try{const o=JSON.parse($('#bk').value);if(!o||!Array.isArray(o.folders)||!Array.isArray(o.notes))throw 0;const old=S;S=Object.assign(seed(),o);S.cur={view:'today',fid:S.folders[0]?.id,tab:'notes'};save();render();toast('Backup restored',()=>S=old)}catch(err){toast('That text is not an Ownbrain backup.')}break}
+}});
+document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target;
+if(f.id==='nform'){const title=$('#ntitle').value.trim(),body=$('#nbody').value;if(!title)return;if(edit==='new')S.notes.push({id:uid(),fid:S.cur.fid,title,body,t:Date.now()});else{const n=S.notes.find(x=>x.id===edit);if(n)Object.assign(n,{title,body,t:Date.now()})}edit=null;save();render();toast('Note saved')}
+else if(f.id==='cform')ask();
+else if(f.id==='xform'){const q=$('#xq').value.trim(),a=$('#xa').value.trim();if(q&&a){S.tests.push({id:uid(),fid:S.cur.fid,q,a});save();render();$('#xq')?.focus()}}
+else if(f.id==='tform'){const t=$('#ttext').value.trim();if(t){S.tasks.push({id:uid(),text:t,due:$('#tdue').value,done:false});save();render();$('#ttext')?.focus()}}
+else if(f.id==='pform'){const a=$('#p1').value,b=$('#p2').value;if(!/^\d{4}$/.test(a))return toast('Use exactly 4 digits.');if(a!==b)return toast('The two codes don\'t match.');S.pin=await hash(a);save();f.reset();toast('Passcode changed')}
+else if(f.id==='fform'){const v=$('#fname').value.trim();const fo=S.folders.find(x=>x.id===S.cur.fid);if(v&&fo){fo.name=v;save()}pend=null;render()}});
+document.addEventListener('change',async e=>{const t=e.target;
+if(t.dataset.act==='tdone'){const k=S.tasks.find(x=>x.id===t.dataset.id);if(k){k.done=t.checked;save();render()}}
+else if(t.id==='alock'){S.lockMin=+t.value;save();bump();toast('Auto-lock updated')}
+else if(t.id==='msel'){const [v,fid]=t.value.split('|');if(v==='new')addFolder();else nav(v,fid||undefined)}
+else if(t.id==='nfile'){let k=0;for(const fl of [...t.files]){if(fl.size>200000){toast(fl.name+' is too big (200 KB max).');continue}S.notes.push({id:uid(),fid:S.cur.fid,title:fl.name.replace(/\.(txt|md)$/i,''),body:await fl.text(),t:Date.now()});k++}if(k){save();render();toast(k+' file'+(k>1?'s':'')+' added')}}});
+document.addEventListener('input',e=>{if(e.target.id==='nq'){const q=e.target.value.toLowerCase();document.querySelectorAll('.note[data-s]').forEach(c=>c.classList.toggle('hide',!c.dataset.s.includes(q)))}});
+
+let entry='',tries=0,waitUntil=0,idleT;
+$('#pad').innerHTML=[1,2,3,4,5,6,7,8,9].map(n=>`<button data-k="${n}">${n}</button>`).join('')+'<span></span><button data-k="0">0</button><button class="ghost" data-k="del" aria-label="Delete digit">Delete</button>';
+$('#pad').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)key(b.dataset.k)});
+document.addEventListener('keydown',e=>{if(unlocked)return;if(/^\d$/.test(e.key))key(e.key);else if(e.key==='Backspace')key('del')});
+const dots=()=>[...$('#dots').children].forEach((d,i)=>d.classList.toggle('on',i<entry.length));
+async function key(k){if(Date.now()<waitUntil||unlocked)return;if(k==='del')entry=entry.slice(0,-1);else if(entry.length<4)entry+=k;dots();if(entry.length<4)return;
+const ok=(await hash(entry))===(S.pin||await hash(DEF));
+if(ok){tries=0;unlock();return}
+tries++;const d=$('#dots');d.classList.remove('bad');void d.offsetWidth;d.classList.add('bad');
+if(tries>=5){tries=0;waitUntil=Date.now()+30000;$('#lkmsg').textContent='Too many tries. Wait 30 seconds.';setTimeout(()=>$('#lkmsg').textContent='',30000)}else $('#lkmsg').textContent='Wrong passcode';
+setTimeout(()=>{entry='';dots()},350)}
+function unlock(){unlocked=true;entry='';dots();$('#lkmsg').textContent='';$('#lock').classList.add('hide');$('#app').classList.remove('hide');const d=today();if(!S.days.includes(d)){S.days.push(d);if(S.days.length>400)S.days.shift();save()}render();bump()}
+function lockNow(){unlocked=false;edit=null;pend=null;$('#app').classList.add('hide');$('#lock').classList.remove('hide');$('#main').innerHTML='';$('#navF').innerHTML=''}
+function bump(){clearTimeout(idleT);if(unlocked)idleT=setTimeout(lockNow,(S.lockMin||5)*60000)}
+['click','keydown','pointerdown'].forEach(ev=>document.addEventListener(ev,bump,{passive:true}));
+
+if(window.claude){
+claude.use('sample').then(s=>{if(s){sample=s;render()}}).catch(()=>{});
+(async()=>{try{const d=await claude.use('db'),u=await claude.use('user');if(!d||!u)return;const id=await u.id();if(!id)return;
+const ref=d.collection('data/users/'+id).doc('ownbrain');let to;const snap=await Promise.race([ref.get(),new Promise(r=>to=setTimeout(()=>r(null),10000))]);clearTimeout(to);if(!snap)return;dref=ref;
+if(snap.exists){const v=snap.data();const r=JSON.parse(v.json);if(r&&Array.isArray(r.folders)&&(r.saved||0)>=(S.saved||0)){S=Object.assign(seed(),r);try{localStorage.setItem(LS,v.json)}catch(e){}if(!edit)render()}else flush()}else flush()}catch(e){}})()}
+}
+</script>
+</body></html>

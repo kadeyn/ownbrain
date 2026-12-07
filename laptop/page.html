@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ownbrain</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f6f3,#111316);--panel:light-dark(#fff,#1a1d21);--ink:light-dark(#15171a,#ecebe6);--mute:light-dark(#5d6168,#9aa0a8);--line:light-dark(#e2e2dc,#2a2e34);--slab:#14161a;--acc:#ff5a36;--ok:light-dark(#1d7a4a,#5fd39a);--soft:light-dark(#fff1ec,#2b1d19)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,sans-serif}
+h1,h2,h3{margin:0;line-height:1.1}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 14px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button:disabled{opacity:.55}
+input,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+textarea{min-height:180px}
+.app{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+aside{background:var(--slab);color:#ecebe6;padding:20px 12px;display:flex;flex-direction:column;gap:4px}
+aside b{font-size:24px;padding:4px 12px 12px}
+aside .lbl{font-size:13px;color:#8b919a;padding:12px 12px 4px}
+aside button{width:100%;gap:8px;background:none;border:0;color:#d8d7d2;text-align:left;display:flex;justify-content:space-between}
+aside button.cur{background:#262a30;color:#fff}
+aside small{color:#8b919a}
+main{padding:28px;max-width:1000px}
+.sub{color:var(--mute);font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:16px 0}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--mute);font-weight:600}
+.tabs button.cur{color:var(--ink);border-color:var(--acc)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:16px 0}
+.big{font-size:44px;font-weight:800;line-height:1}
+.chat{display:flex;flex-direction:column;gap:10px;max-height:58vh;overflow:auto;margin-bottom:12px}
+.msg{max-width:85%;padding:10px 14px;border-radius:14px;white-space:pre-wrap}
+.u{align-self:flex-end;background:var(--slab);color:#ecebe6}.a{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
+.gap{background:var(--soft);border-color:transparent}
+.src{display:block;font-size:13px;color:var(--mute);margin-top:6px}
+table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{font-size:13px;color:var(--mute)}
+.ok{color:var(--ok)}.bad{color:var(--acc)}
+.hide{display:none}
+@media(max-width:700px){.app{grid-template-columns:1fr}}
+</style></head><body>
+<div class="app"><aside><b>Ownbrain</b><div class="lbl">Today</div><button id="homeB">Overview</button><div class="lbl">Folders</div><div id="fl"></div>
+<form id="ff" class="row" style="padding:8px 4px"><input id="fn" placeholder="New folder" style="background:#1f2328;border-color:#2c3138;color:#ecebe6"></form></aside>
+<main id="m"><p class="sub">Loading…</p></main></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let st=null,cur=null,tab='ask',busy=false;const chats={};
+async function api(p,b){const r=await fetch(p,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{});const j=await r.json();if(!r.ok)throw new Error(j.error||'Something went wrong');return j}
+async function load(){st=await api('/api/state');draw()}
+function draw(){
+ $('#fl').innerHTML=st.folders.map(f=>`<button data-f="${esc(f.name)}" class="${cur===f.name?'cur':''}">${esc(f.name)}<small>${f.notes.length}</small></button>`).join('');
+ $('#homeB').className=cur?'':'cur';
+ $('#m').innerHTML=cur?folderView():home();
+ const c=$('.chat');if(c)c.scrollTop=c.scrollHeight}
+function home(){const s=st.stats,l=s.last_score;
+ return `<h1>Overview</h1><p class="sub">Running offline on this computer with ${esc(st.model)}.</p>
+ <div class="stats"><div class="card"><div class="big">${s.days_this_week}<small class="sub">/7</small></div><div class="sub">Days used this week. Goal: 4 or more.</div></div>
+ <div class="card"><div class="big">${l?esc(l.score)+'/'+esc(l.total):'–'}</div><div class="sub">${l?'Last test score, '+esc(l.folder):'No tests run yet'}</div></div>
+ <div class="card"><div class="big">${s.gaps}</div><div class="sub">Questions your notes couldn't answer</div></div></div>
+ <div class="card"><h3>Gap log</h3><p class="sub">Each one is a note you could write.</p>${st.gaps.length?`<table><tr><th>When</th><th>Folder</th><th>Question</th></tr>${st.gaps.map(g=>`<tr><td>${esc(g.when)}</td><td>${esc(g.folder)}</td><td>${esc(g.question)}</td></tr>`).join('')}</table>`:'<p class="sub">No gaps yet.</p>'}</div>`}
+function folderView(){const f=st.folders.find(x=>x.name===cur);if(!f){cur=null;return home()}
+ const tabs=`<div class="tabs">${[['ask','Ask'],['notes','Notes · '+f.notes.length],['tests','Tests · '+f.tests]].map(([k,l])=>`<button data-t="${k}" class="${tab===k?'cur':''}">${l}</button>`).join('')}</div>`;
+ let body='';
+ if(tab==='ask'){const m=chats[cur]||[];body=`<div class="chat">${m.map(x=>`<div class="msg ${x.role}${x.gap?' gap':''}">${esc(x.text)}${x.src?.length?`<span class="src">From: ${x.src.map(esc).join(', ')}</span>`:''}${x.gap?'<span class="src">Saved to the gap log.</span>':''}</div>`).join('')||'<p class="sub">Ask anything about this folder\'s notes. If the answer isn\'t there, it says so.</p>'}${busy?'<div class="msg a sub">Reading your notes… (small models can take a minute)</div>':''}</div>
+ <form id="af" class="row"><input id="q" placeholder="Ask your notes" style="flex:1" ${busy?'disabled':''} autocomplete="off"><button class="pri" ${busy?'disabled':''}>Ask</button></form>`}
+ if(tab==='notes')body=`<div class="row" style="margin-bottom:12px"><button data-a="open">Open folder in File Explorer</button></div>
+ <div class="card">${f.notes.map(n=>`<div>${esc(n)}</div>`).join('')||'<span class="sub">No notes yet.</span>'}</div>
+ <form id="nf" class="card"><h3 style="margin-bottom:10px">New note</h3><input id="nt" placeholder="Title" required style="margin-bottom:8px"><textarea id="nb" placeholder="Short, plain facts work best." required></textarea><div class="row" style="margin-top:8px"><button class="pri">Save note</button></div></form>
+ <p class="sub">To edit a note, open the folder and change the file in Notepad. Notes are plain .md and .txt files.</p>`;
+ if(tab==='tests')body=`<p class="sub">Tests live in this folder's _tests.txt file, one per line: question | expected answer. Run them after every change. The score should stay the same or go up.</p>
+ <div class="row" style="margin-bottom:12px"><button class="pri" data-a="test" ${busy||!f.tests?'disabled':''}>${busy?'Running… this can take a few minutes':'Run all tests'}</button><button data-a="open">Open folder</button></div><div id="tr"></div>
+ <div class="card"><h3>Score history</h3>${st.scores.filter(s=>s.folder===cur).map(s=>`<div>${esc(s.when)}: <b>${esc(s.score)}/${esc(s.total)}</b> <span class="sub">${esc(s.model)}</span></div>`).join('')||'<p class="sub">No runs yet.</p>'}</div>`;
+ return `<h1>${esc(cur)}</h1><p class="sub">${cur==='Playbook'?'Every folder\'s AI reads this folder too.':'The AI reads only this folder and the Playbook.'}</p>${tabs}${body}`}
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='homeB'){cur=null;draw()}
+ else if(b.dataset.f){cur=b.dataset.f;tab='ask';draw()}
+ else if(b.dataset.t){tab=b.dataset.t;draw()}
+ else if(b.dataset.a==='open')api('/api/open',{folder:cur}).catch(err=>alertBox(err.message));
+ else if(b.dataset.a==='test'){busy=true;draw();try{const r=await api('/api/test',{folder:cur});await load();$('#tr').innerHTML=`<div class="card"><h3>Score: ${r.score} of ${r.total}</h3><table><tr><th>Question</th><th>Expected</th><th>Got</th><th></th></tr>${r.rows.map(x=>`<tr><td>${esc(x.q)}</td><td>${esc(x.expected)}</td><td>${esc(x.got)}</td><td class="${x.ok?'ok':'bad'}">${x.ok?'Right':'Wrong'}</td></tr>`).join('')}</table></div>`}catch(err){alertBox(err.message)}busy=false;const keep=$('#tr')?.innerHTML;draw();if(keep&&$('#tr'))$('#tr').innerHTML=keep}});
+document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target;
+ if(f.id==='af'){const q=$('#q').value.trim();if(!q||busy)return;const m=chats[cur]=chats[cur]||[];const hist=m.slice();m.push({role:'u',text:q});busy=true;draw();
+  try{const r=await api('/api/ask',{folder:cur,question:q,history:hist});m.push({role:'a',text:r.answer,src:r.sources,gap:!r.found})}catch(err){m.push({role:'a',text:err.message})}
+  busy=false;st=await api('/api/state');draw();$('#q')?.focus()}
+ if(f.id==='nf'){try{await api('/api/note',{folder:cur,title:$('#nt').value,body:$('#nb').value});await load()}catch(err){alertBox(err.message)}}
+ if(f.id==='ff'){const n=$('#fn').value.trim();if(!n)return;try{const r=await api('/api/folder',{folder:n});cur=r.folder;tab='notes';$('#fn').value='';await load()}catch(err){alertBox(err.message)}}});
+function alertBox(msg){const d=document.createElement('div');d.className='card bad';d.textContent=msg;$('#m').prepend(d);setTimeout(()=>d.remove(),6000)}
+load().catch(()=>{$('#m').innerHTML='<p>Could not load. Is ownbrain.py still running?</p>'});
+}
+</script></body></html>

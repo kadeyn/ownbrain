@@ -1,0 +1,5 @@
+# One test per line: question | expected answer
+How many test questions should I keep? | Ten, with known answers.
+When should I start selling? | Only after five people who are not me use it and ask for more.
+What happens in Phase 3? | Use it every day for 2 to 3 weeks, no new features, only fixes.
+What is my favorite color? | Not in my notes.

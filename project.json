@@ -1,0 +1,38 @@
+{
+  "name": "Ownbrain",
+  "summary": "A private notebook you own. Each folder of notes has an AI that answers only from that folder, names the note it used, or says \"Not in my notes.\"",
+  "owner": "kadeyn",
+  "status": "phase-1",
+  "updated": "2026-12-07",
+  "source_of_truth": "Files in this repo. Decisions go in docs/decisions.md, status in this file, plan in docs/roadmap.md.",
+  "parts": [
+    {
+      "id": "laptop",
+      "path": "laptop/",
+      "what": "Offline app for Windows. Python + Ollama, web page on 127.0.0.1:5050.",
+      "stack": ["python>=3.11", "requests", "ollama", "llama3.2:3b"],
+      "status": "built, not yet run on the real laptop"
+    },
+    {
+      "id": "web",
+      "path": "web/index.html",
+      "what": "Online version behind a 4-digit passcode. Runs as a private Claude artifact; answers come from Claude, not offline.",
+      "status": "live (private)"
+    }
+  ],
+  "phases": [
+    {"id": 1, "name": "Working version", "done_when": "Answers from one real folder with Wi-Fi off.", "status": "in-progress"},
+    {"id": 2, "name": "Prove it is improving", "done_when": "Ten test questions with a score, gap log in use, source check on.", "status": "built"},
+    {"id": 3, "name": "Use it every day", "done_when": "Used 4+ days a week for 2-3 weeks, no new features.", "status": "not-started"},
+    {"id": 4, "name": "Pick one extra", "done_when": "One of: reminders, phone access (Tailscale), sync (Supabase).", "status": "not-started"}
+  ],
+  "services": {
+    "github": "kadeyn/ownbrain (public: code only, no personal notes)",
+    "supabase": "project \"Own Brain\" exists; not used until Phase 4 sync"
+  },
+  "metrics": {
+    "days_used_per_week": "laptop/logs/usage.csv",
+    "test_score": "laptop/logs/scores.csv",
+    "gaps": "laptop/logs/gaps.csv"
+  }
+}

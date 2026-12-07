@@ -1,0 +1,6 @@
+# Personal data stays on your computer, never in this public repo
+laptop/notes/
+laptop/logs/
+__pycache__/
+*.pyc
+.env
